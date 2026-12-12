@@ -1,0 +1,8 @@
+fastapi[standard]
+sqlmodel
+psycopg[binary]
+redis
+pwdlib[argon2]
+pytest
+
+
