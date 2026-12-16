@@ -4,7 +4,10 @@ from app.db import get_session
 from sqlmodel import Session
 from fastapi.security import HTTPBearer,HTTPAuthorizationCredentials
 from app.models import User
+
+
 sessiondp= Annotated[Session,Depends(get_session)]
+
 from app.redis import r
 
 bearer=HTTPBearer()
