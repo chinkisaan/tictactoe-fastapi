@@ -8,7 +8,7 @@ from app.routers import auth,games,leaderboard
 from app.models import User,Match
 from app import models,results
 from app.sessdep import sessiondp
-
+from fastapi.staticfiles import StaticFiles
 @asynccontextmanager
 async def lifespan(app:FastAPI):
     # create_engine()
@@ -37,3 +37,4 @@ app.include_router(leaderboard.router)
 def health():
     return {"status":"ok"}
 
+app.mount("/",StaticFiles(directory="app/static",html=True),name="static")

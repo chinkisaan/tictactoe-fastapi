@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicTacToe</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Tic Tac Toe</h1>
+    <p id="messege"></p>
+
+    <section id="login">
+        <input id="login-username" placeholder="username"> </br>
+        <input id="login-password" placeholder="password" type="password"></br>
+        <button id="login-btn" type="submit">Login</button> 
+        <h4>new user ? 
+            <a href="#" id="register-trigger">Register Here</a>
+        </h4>
+    </section>
+    <section id="register" hidden>
+        <input id="register-username" placeholder="username"> </br>
+        <input id="register-password" placeholder="password" type="password"></br>
+        <button id="register-btn" type="submit">Register</button> 
+         <h4>Already have an account ? 
+            <a href="#" id="login-trigger">Login Here</a>
+        </h4>
+    </section>
+
+
+    <section id="lobby" hidden >
+        <h2 id="lobby_h2">Hi...</h2>
+        <div id="cre_join_div">
+            <button id="create-btn">Create Game</button>
+        <button id="join-btn">Join</button>
+        </div>
+        <button id="logout">Logout</button>
+    </section>
+
+    <section id="crete-game" hidden></section>
+    <section id="join-game" hidden>
+        <input type="text" id="game_code">
+        <button id="join_game_btn">Join Game</button>    
+        </section>
+     
+    
+    <script src="app.js" defer></script>
+</body>
+</html>
