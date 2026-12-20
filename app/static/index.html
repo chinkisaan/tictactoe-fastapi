@@ -1,49 +1,157 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TicTacToe</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101827" />
+  <title>Chinkisaan Tic Tac Toe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/app.js" defer></script>
 </head>
 <body>
-    <h1>Tic Tac Toe</h1>
-    <p id="messege"></p>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
 
-    <section id="login">
-        <input id="login-username" placeholder="username"> </br>
-        <input id="login-password" placeholder="password" type="password"></br>
-        <button id="login-btn" type="submit">Login</button> 
-        <h4>new user ? 
-            <a href="#" id="register-trigger">Register Here</a>
-        </h4>
-    </section>
-    <section id="register" hidden>
-        <input id="register-username" placeholder="username"> </br>
-        <input id="register-password" placeholder="password" type="password"></br>
-        <button id="register-btn" type="submit">Register</button> 
-         <h4>Already have an account ? 
-            <a href="#" id="login-trigger">Login Here</a>
-        </h4>
-    </section>
-
-
-    <section id="lobby" hidden >
-        <h2 id="lobby_h2">Hi...</h2>
-        <div id="cre_join_div">
-            <button id="create-btn">Create Game</button>
-        <button id="join-btn">Join</button>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Chinkisaan Tic Tac Toe home">
+        <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
+        <span class="brand-name">chinkisaan <span class="brand-period">tic tac toe</span></span>
+      </a>
+      <div class="topbar-right">
+        <span id="connection-indicator" class="connection"><span class="connection-dot"></span> API ready</span>
+        <div id="account-chip" class="account-chip hidden">
+          <span id="account-avatar" class="avatar">R</span>
+          <span id="account-name">Player</span>
+          <button id="logout-button" class="text-button" type="button">Log out</button>
         </div>
-        <button id="logout">Logout</button>
+      </div>
+    </header>
+
+    <section id="auth-view" class="auth-layout">
+      <div class="intro-panel">
+        <div class="eyebrow"><span class="eyebrow-line"></span> THE CLASSIC, CONNECTED</div>
+        <h1>Make your<br /><span>next move.</span></h1>
+        <p class="intro-copy">A little strategy. A little rivalry. Create a room, invite someone in, and see who owns the grid.</p>
+        <div class="mini-board" aria-hidden="true">
+          <div class="mini-cell mark-x">×</div><div class="mini-cell"></div><div class="mini-cell mark-o">○</div>
+          <div class="mini-cell"></div><div class="mini-cell mark-x">×</div><div class="mini-cell"></div>
+          <div class="mini-cell mark-o">○</div><div class="mini-cell"></div><div class="mini-cell mark-x">×</div>
+        </div>
+        <div class="intro-foot"><span class="pulse-dot"></span> TWO PLAYERS. ONE WINNER.</div>
+      </div>
+
+      <section class="auth-card panel">
+        <div class="auth-heading">
+          <p class="eyebrow">WELCOME TO CHINKISAAN TIC TAC TOE</p>
+          <h2 id="auth-title">Good to see you.</h2>
+          <p id="auth-subtitle" class="muted">Sign in to get back in the game.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication">
+          <button id="login-tab" class="auth-tab active" type="button" role="tab" aria-selected="true">Log in</button>
+          <button id="register-tab" class="auth-tab" type="button" role="tab" aria-selected="false">Create account</button>
+        </div>
+
+        <form id="auth-form" class="form-stack">
+          <label class="field-label" for="auth-username">Username</label>
+          <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="Your username" minlength="3" required />
+          <label class="field-label" for="auth-password">Password</label>
+          <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
+          <button id="auth-submit" class="button button-primary full-button" type="submit">Log in <span>→</span></button>
+        </form>
+        <p id="auth-message" class="form-message" role="status" aria-live="polite"></p>
+        <p class="fine-print">Your account is handled by your FastAPI backend.</p>
+      </section>
     </section>
 
-    <section id="crete-game" hidden></section>
-    <section id="join-game" hidden>
-        <input type="text" id="game_code">
-        <button id="join_game_btn">Join Game</button>    
+    <section id="app-view" class="app-view hidden">
+      <div class="welcome-row">
+        <div>
+          <p class="eyebrow">PLAYER LOBBY</p>
+          <h1>Ready when<br class="mobile-break" /> you are<span class="brand-period">.</span></h1>
+        </div>
+        <div class="welcome-note"><span class="pulse-dot"></span><span>Find a rival. Make it count.</span></div>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="panel game-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">YOUR NEXT MATCH</p><h2>Game room</h2></div>
+            <span id="game-status-pill" class="status-pill">No active game</span>
+          </div>
+
+          <div id="lobby-controls" class="lobby-controls">
+            <div class="create-card">
+              <div class="create-icon">＋</div>
+              <div class="create-copy"><h3>Create a room</h3><p>Start a new game and share its code.</p></div>
+              <button id="create-game-button" class="button button-primary" type="button">Create game <span>→</span></button>
+            </div>
+            <div class="join-divider"><span>OR JOIN A FRIEND</span></div>
+            <form id="join-form" class="join-form">
+              <label class="field-label" for="join-code">Room code</label>
+              <div class="join-input-row">
+                <input id="join-code" name="code" type="text" placeholder="ENTER CODE" maxlength="20" autocomplete="off" required />
+                <button class="button button-secondary" type="submit">Join room</button>
+              </div>
+            </form>
+            <p id="lobby-message" class="form-message" role="status" aria-live="polite"></p>
+          </div>
+
+          <div id="game-area" class="game-area hidden">
+            <div class="room-bar">
+              <div><span class="room-label">ROOM CODE</span><strong id="room-code">—</strong></div>
+              <button id="copy-code-button" class="copy-button" type="button" title="Copy room code">Copy code</button>
+              <button id="leave-room-button" class="text-button" type="button">Back to lobby</button>
+            </div>
+            <div class="players-row">
+              <div id="player-x" class="player-card"><span class="player-symbol symbol-x">×</span><span class="player-info"><strong id="player-x-name">Player X</strong><small>PLAYER X</small></span></div>
+              <div class="versus">VS</div>
+              <div id="player-o" class="player-card"><span class="player-symbol symbol-o">○</span><span class="player-info"><strong id="player-o-name">Waiting…</strong><small>PLAYER O</small></span></div>
+            </div>
+            <div class="turn-banner"><span id="turn-indicator" class="turn-symbol">×</span><span id="turn-message">Waiting for another player…</span></div>
+            <div id="board" class="board" role="group" aria-label="Tic-tac-toe board">
+              <button class="cell" type="button" data-cell="0" aria-label="Cell 1"></button>
+              <button class="cell" type="button" data-cell="1" aria-label="Cell 2"></button>
+              <button class="cell" type="button" data-cell="2" aria-label="Cell 3"></button>
+              <button class="cell" type="button" data-cell="3" aria-label="Cell 4"></button>
+              <button class="cell" type="button" data-cell="4" aria-label="Cell 5"></button>
+              <button class="cell" type="button" data-cell="5" aria-label="Cell 6"></button>
+              <button class="cell" type="button" data-cell="6" aria-label="Cell 7"></button>
+              <button class="cell" type="button" data-cell="7" aria-label="Cell 8"></button>
+              <button class="cell" type="button" data-cell="8" aria-label="Cell 9"></button>
+            </div>
+            <div class="game-bottom-row">
+              <p id="game-message" class="form-message" role="status" aria-live="polite"></p>
+              <button id="rematch-button" class="button button-primary hidden" type="button">Play again <span>↻</span></button>
+            </div>
+          </div>
         </section>
-     
-    
-    <script src="app.js" defer></script>
+
+        <aside class="side-column">
+          <section class="panel stats-panel">
+            <div class="section-heading compact-heading"><div><p class="eyebrow">YOUR RECORD</p><h2>Stats</h2></div><button id="refresh-stats-button" class="icon-button" type="button" aria-label="Refresh stats" title="Refresh stats">↻</button></div>
+            <div class="stats-grid">
+              <div class="stat-box"><strong id="stat-wins">—</strong><span>WINS</span></div>
+              <div class="stat-box"><strong id="stat-draws">—</strong><span>DRAWS</span></div>
+              <div class="stat-box"><strong id="stat-losses">—</strong><span>LOSSES</span></div>
+            </div>
+            <p id="stats-message" class="subtle-message"></p>
+          </section>
+
+          <section class="panel leaderboard-panel">
+            <div class="section-heading compact-heading"><div><p class="eyebrow">THE TOP PLAYERS</p><h2>Leaderboard</h2></div><button id="refresh-leaderboard-button" class="icon-button" type="button" aria-label="Refresh leaderboard" title="Refresh leaderboard">↻</button></div>
+            <div id="leaderboard-list" class="leaderboard-list"><p class="muted">Loading players…</p></div>
+          </section>
+        </aside>
+      </div>
+      <footer class="app-footer"><span>CHINKISAAN / TIC-TAC-TOE</span><span>Make every move matter.</span></footer>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
 </body>
 </html>
