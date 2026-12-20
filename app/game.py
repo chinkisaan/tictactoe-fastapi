@@ -76,6 +76,8 @@ def make_move(game,userid,cell):
 def rematch(game,userid):
     if mark_of(game,userid) is None:
         raise GameError("You are not in this game")
+    if game["status"] == "playing":
+        return
     if game["status"] != "finished":
         raise GameError("The game is not finished")
     game["o_id"],game["x_id"]=game["x_id"],game["o_id"]

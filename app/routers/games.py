@@ -34,9 +34,12 @@ def move(code:str,data:move,user:current_user,session:sessiondp):
     with store.lock(code):
         game=store.load(code)
         make_move(game,user.id,data.cell)
+        store.save(game)
         if game["status"]=="finished":
             results.record(session,game)
-        store.save(game)
+        
+        if game["status"] == "finished":
+            results.record(session, game)
     return game
 
 @router.post("/{code}/rematch")

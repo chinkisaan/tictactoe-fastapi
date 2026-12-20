@@ -1,11 +1,11 @@
 /* Gridline frontend for the FastAPI routes supplied with this project. */
-
+ 
 const API_BASE = ""; // Same origin as FastAPI. Change this only if the frontend is hosted elsewhere.
 const TOKEN_KEY = "gridline_token";
 const USERNAME_KEY = "gridline_username";
-
+ 
 const $ = (id) => document.getElementById(id);
-
+ 
 const elements = {
   authView: $("auth-view"),
   appView: $("app-view"),
@@ -36,7 +36,7 @@ const elements = {
   rematchButton: $("rematch-button"),
   toast: $("toast"),
 };
-
+ 
 let authMode = "login";
 let currentUsername = sessionStorage.getItem(USERNAME_KEY) || "";
 let currentGame = null;
@@ -44,7 +44,8 @@ let currentGameCode = "";
 let pollTimer = null;
 let isRefreshingGame = false;
 let toastTimer = null;
-
+let lastStatsKey = "";
+ 
 class ApiError extends Error {
   constructor(status, message, payload = null) {
     super(message);
@@ -53,49 +54,44 @@ class ApiError extends Error {
     this.payload = payload;
   }
 }
-
+ 
 function getToken() {
   return sessionStorage.getItem(TOKEN_KEY);
 }
-
+ 
 function setMessage(element, message = "", type = "") {
   element.textContent = message;
   element.classList.toggle("error", type === "error");
   element.classList.toggle("success", type === "success");
 }
-
+ 
 function showToast(message) {
   elements.toast.textContent = message;
   elements.toast.classList.add("show");
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => elements.toast.classList.remove("show"), 2600);
 }
-
+ 
 function errorMessage(error) {
   if (error instanceof ApiError) return error.message || `Request failed (${error.status})`;
   if (error instanceof TypeError) return "Could not reach the server. Check that FastAPI is running.";
   return error?.message || "Something went wrong. Please try again.";
 }
-
+ 
 async function api(path, options = {}) {
   const { method = "GET", body, auth = true } = options;
   const headers = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-
+ 
   const token = getToken();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
-
-  let response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch (error) {
-    throw error;
-  }
-
+ 
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+ 
   // A 204 response has no body. Read as text first so empty responses are safe.
   const rawBody = await response.text();
   let data = null;
@@ -106,15 +102,17 @@ async function api(path, options = {}) {
       data = rawBody;
     }
   }
-
+ 
   if (!response.ok) {
-    const detail = data && typeof data === "object" ? data.detail : null;
+    let detail = data && typeof data === "object" ? data.detail : null;
+    // FastAPI validation errors return detail as a list of objects.
+    if (Array.isArray(detail)) detail = detail.map((d) => d.msg).join(", ");
     throw new ApiError(response.status, detail || response.statusText || "Request failed", data);
   }
-
+ 
   return { response, data };
 }
-
+ 
 function showAuth(mode) {
   authMode = mode;
   const isLogin = mode === "login";
@@ -128,7 +126,7 @@ function showAuth(mode) {
   elements.authPassword.autocomplete = isLogin ? "current-password" : "new-password";
   setMessage(elements.authMessage);
 }
-
+ 
 function showLoggedIn(username) {
   currentUsername = username || currentUsername || "Player";
   elements.accountName.textContent = currentUsername;
@@ -139,11 +137,12 @@ function showLoggedIn(username) {
   refreshStats();
   refreshLeaderboard();
 }
-
+ 
 function showLoggedOut() {
   stopPolling();
   currentGame = null;
   currentGameCode = "";
+  lastStatsKey = "";
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USERNAME_KEY);
   currentUsername = "";
@@ -154,40 +153,40 @@ function showLoggedOut() {
   elements.gameArea.classList.add("hidden");
   showAuth("login");
 }
-
+ 
 function getGameCode(game) {
   if (!game || typeof game !== "object") return "";
   return String(game.code ?? game.game_code ?? game.room_code ?? game.invite_code ?? "").trim().toUpperCase();
 }
-
+ 
 function normalizeMark(value) {
   if (typeof value !== "string") return "";
   const mark = value.trim().toUpperCase();
   return ["X", "O"].includes(mark) ? mark : "";
 }
-
+ 
 function readBoard(game) {
   const candidate = game?.board ?? game?.cells ?? game?.game_board ?? game?.squares;
   if (Array.isArray(candidate)) return Array.from({ length: 9 }, (_, index) => candidate[index] ?? null);
   if (typeof candidate === "string") return candidate.split("").slice(0, 9).concat(Array(9).fill(null)).slice(0, 9).map((cell) => cell === " " || cell === "-" ? null : cell || null);
   return Array(9).fill(null);
 }
-
+ 
 function readStatus(game) {
   return String(game?.status ?? game?.state ?? "playing").toLowerCase();
 }
-
+ 
 function readTurn(game) {
   return normalizeMark(
     game?.current_player ?? game?.current_turn ?? game?.turn ?? game?.next_player ?? game?.next_turn
   );
 }
-
+ 
 function readPlayerName(game, mark) {
   const lower = mark.toLowerCase();
   const candidates = mark === "X"
-    ? [game?.x_username, game?.player_x, game?.x_name, game?.players?.X?.username, game?.players?.x?.username, game?.players?.X?.name]
-    : [game?.o_username, game?.player_o, game?.o_name, game?.players?.O?.username, game?.players?.o?.username, game?.players?.O?.name];
+    ? [game?.x_username, game?.x_name, game?.player_x, game?.players?.X?.username, game?.players?.x?.username, game?.players?.X?.name]
+    : [game?.o_username, game?.o_name, game?.player_o, game?.players?.O?.username, game?.players?.o?.username, game?.players?.O?.name];
   const value = candidates.find((item) => typeof item === "string" && item.trim());
   if (value) return value;
   const player = game?.players?.[mark] ?? game?.players?.[lower];
@@ -195,7 +194,7 @@ function readPlayerName(game, mark) {
   if (game?.[`${lower}_id`] != null) return `Player ${mark}`;
   return mark === "X" ? "Player X" : "Waiting…";
 }
-
+ 
 function readWinner(game) {
   const explicit = normalizeMark(game?.winner ?? game?.winning_player ?? game?.winner_mark ?? game?.result);
   if (explicit) return explicit;
@@ -204,18 +203,21 @@ function readWinner(game) {
   if (game?.winner_id != null && game?.o_id != null && String(game.winner_id) === String(game.o_id)) return "O";
   return "";
 }
-
+ 
 function readWinningCells(game) {
   const cells = game?.winning_cells ?? game?.winningCells ?? game?.winning_line;
   return Array.isArray(cells) ? cells.map(Number) : [];
 }
-
+ 
 function renderGame(game) {
+  // Ignore malformed responses so a bad payload can't blank the board.
+  if (!game || typeof game !== "object" || !("board" in game || "cells" in game || "game_board" in game || "squares" in game)) return;
+ 
   currentGame = game;
   const code = getGameCode(game) || currentGameCode;
   if (code) currentGameCode = code;
   elements.roomCode.textContent = currentGameCode || "—";
-
+ 
   const board = readBoard(game);
   const status = readStatus(game);
   const turn = readTurn(game);
@@ -223,20 +225,21 @@ function renderGame(game) {
   const winningCells = readWinningCells(game);
   const xName = readPlayerName(game, "X");
   const oName = readPlayerName(game, "O");
-  const isWaiting = ["waiting", "pending", "open", "created"].includes(status) || (!game?.o_id && !game?.o_username && !game?.players?.O && !game?.players?.o);
+  const isWaiting = ["waiting", "pending", "open", "created"].includes(status) || (!game?.o_id && !game?.o_username && !game?.o_name && !game?.players?.O && !game?.players?.o);
+  const boardFull = board.every((cell) => cell !== null && cell !== "");
   const isFinished = ["finished", "complete", "completed", "draw", "won", "over"].includes(status) || Boolean(winner);
-  const isDraw = status === "draw" || status === "tie" || (isFinished && !winner && board.every((cell) => cell !== null && cell !== ""));
+  const isDraw = status === "draw" || status === "tie" || String(game?.winner ?? "").toLowerCase() === "draw" || (isFinished && !winner && boardFull);
   const knownMyMark = ["X", "O"].find((mark) => readPlayerName(game, mark).toLowerCase() === currentUsername.toLowerCase()) || "";
-
+ 
   elements.playerXName.textContent = xName;
   elements.playerOName.textContent = oName;
   elements.playerX.classList.toggle("active-player", turn === "X" && !isFinished);
   elements.playerO.classList.toggle("active-player", turn === "O" && !isFinished);
-
+ 
   elements.gameStatusPill.textContent = isFinished ? "Match complete" : isWaiting ? "Waiting for player" : "In progress";
   elements.gameStatusPill.classList.toggle("active", !isFinished && !isWaiting);
   elements.gameStatusPill.classList.toggle("finished", isFinished);
-
+ 
   if (winner) {
     elements.turnIndicator.textContent = winner === "X" ? "×" : "○";
     elements.turnIndicator.style.color = winner === "X" ? "var(--mint)" : "var(--lavender)";
@@ -244,6 +247,7 @@ function renderGame(game) {
     setMessage(elements.gameMessage, "Victory! The board is yours.", "success");
   } else if (isDraw) {
     elements.turnIndicator.textContent = "=";
+    elements.turnIndicator.style.color = "var(--muted)";
     elements.turnMessage.textContent = "It's a draw.";
     setMessage(elements.gameMessage, "Good game. Nobody takes this one.", "success");
   } else if (isWaiting) {
@@ -257,7 +261,7 @@ function renderGame(game) {
     elements.turnMessage.textContent = turn ? `${turn === "X" ? xName : oName}'s turn` : "Game in progress";
     setMessage(elements.gameMessage, "Select an empty square to make your move.");
   }
-
+ 
   const cells = elements.gameArea.querySelectorAll(".cell");
   cells.forEach((button, index) => {
     const mark = normalizeMark(board[index]);
@@ -269,12 +273,24 @@ function renderGame(game) {
     button.disabled = Boolean(mark) || isFinished || isWaiting || notMyTurn;
     button.setAttribute("aria-label", `Cell ${index + 1}${mark ? `, ${mark}` : ", empty"}`);
   });
-
+ 
   elements.rematchButton.classList.toggle("hidden", !isFinished);
-  if (isFinished) stopPolling();
-  else startPolling();
+ 
+  // Keep polling even after the game finishes. The opponent needs to see a
+  // rematch started by the other player, so polling must never stop here.
+  startPolling();
+ 
+  // Refresh stats/leaderboard once when a game finishes (for both players).
+  if (isFinished) {
+    const key = `${currentGameCode}:${status}:${winner}:${board.join("")}`;
+    if (key !== lastStatsKey) {
+      lastStatsKey = key;
+      refreshStats();
+      refreshLeaderboard();
+    }
+  }
 }
-
+ 
 async function loadGame(code) {
   const normalizedCode = String(code || "").trim().toUpperCase();
   if (!normalizedCode) throw new Error("Enter a room code first.");
@@ -284,7 +300,7 @@ async function loadGame(code) {
   elements.gameArea.classList.remove("hidden");
   renderGame(data);
 }
-
+ 
 async function refreshGame() {
   if (!currentGameCode || isRefreshingGame || !getToken()) return;
   isRefreshingGame = true;
@@ -301,17 +317,17 @@ async function refreshGame() {
     isRefreshingGame = false;
   }
 }
-
+ 
 function startPolling() {
   if (pollTimer) return;
   pollTimer = window.setInterval(refreshGame, 1800);
 }
-
+ 
 function stopPolling() {
   if (pollTimer) window.clearInterval(pollTimer);
   pollTimer = null;
 }
-
+ 
 async function refreshStats() {
   try {
     const { data } = await api("/me/stats");
@@ -323,7 +339,7 @@ async function refreshStats() {
     $("stats-message").textContent = errorMessage(error);
   }
 }
-
+ 
 async function refreshLeaderboard() {
   const list = $("leaderboard-list");
   try {
@@ -359,18 +375,18 @@ async function refreshLeaderboard() {
     list.append(message);
   }
 }
-
+ 
 // Authentication
- elements.loginTab.addEventListener("click", () => showAuth("login"));
- elements.registerTab.addEventListener("click", () => showAuth("register"));
- elements.authForm.addEventListener("submit", async (event) => {
+elements.loginTab.addEventListener("click", () => showAuth("login"));
+elements.registerTab.addEventListener("click", () => showAuth("register"));
+elements.authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const username = elements.authUsername.value.trim();
   const password = elements.authPassword.value;
   if (!username || !password) return;
   elements.authSubmit.disabled = true;
   setMessage(elements.authMessage, authMode === "login" ? "Signing in…" : "Creating your account…");
-
+ 
   try {
     if (authMode === "register") {
       await api("/auth/register", { method: "POST", auth: false, body: { username, password } });
@@ -380,7 +396,7 @@ async function refreshLeaderboard() {
       setMessage(elements.authMessage, "Account created. Log in to start playing.", "success");
       return;
     }
-
+ 
     const { data } = await api("/auth/login", { method: "POST", auth: false, body: { username, password } });
     if (!data?.token) throw new Error("Login succeeded but the server did not return a token.");
     sessionStorage.setItem(TOKEN_KEY, data.token);
@@ -393,7 +409,7 @@ async function refreshLeaderboard() {
     elements.authSubmit.disabled = false;
   }
 });
-
+ 
 // Lobby actions
 $("create-game-button").addEventListener("click", async () => {
   const button = $("create-game-button");
@@ -403,7 +419,6 @@ $("create-game-button").addEventListener("click", async () => {
     const { data } = await api("/games", { method: "POST" });
     const code = getGameCode(data);
     if (!code) {
-      // Keep the returned object visible in the console to make backend shape mismatches easier to diagnose.
       console.warn("Create-game response did not contain a recognized room-code field:", data);
       throw new Error("The game was created, but its room code was not found. Check the response from POST /games (expected code or game_code).");
     }
@@ -415,7 +430,7 @@ $("create-game-button").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
-
+ 
 $("join-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const code = $("join-code").value.trim().toUpperCase();
@@ -434,7 +449,7 @@ $("join-form").addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
-
+ 
 // Board actions
 $("board").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-cell]");
@@ -447,6 +462,9 @@ $("board").addEventListener("click", async (event) => {
       body: { cell },
     });
     renderGame(data);
+    // Re-sync from the server so the board is always the authoritative state,
+    // including on the final move of a draw.
+    await refreshGame();
     refreshStats();
     refreshLeaderboard();
   } catch (error) {
@@ -455,7 +473,7 @@ $("board").addEventListener("click", async (event) => {
     await refreshGame();
   }
 });
-
+ 
 $("rematch-button").addEventListener("click", async () => {
   const button = $("rematch-button");
   button.disabled = true;
@@ -465,11 +483,13 @@ $("rematch-button").addEventListener("click", async () => {
     showToast("New round started.");
   } catch (error) {
     setMessage(elements.gameMessage, errorMessage(error), "error");
+    // The other player may have already started the rematch; pull the latest state.
+    await refreshGame();
   } finally {
     button.disabled = false;
   }
 });
-
+ 
 $("copy-code-button").addEventListener("click", async () => {
   if (!currentGameCode) return;
   try {
@@ -479,18 +499,19 @@ $("copy-code-button").addEventListener("click", async () => {
     showToast(`Room code: ${currentGameCode}`);
   }
 });
-
+ 
 $("leave-room-button").addEventListener("click", () => {
   stopPolling();
   currentGame = null;
   currentGameCode = "";
+  lastStatsKey = "";
   elements.gameArea.classList.add("hidden");
   elements.lobbyControls.classList.remove("hidden");
   elements.gameStatusPill.textContent = "No active game";
   elements.gameStatusPill.classList.remove("active", "finished");
   setMessage(elements.lobbyMessage);
 });
-
+ 
 $("logout-button").addEventListener("click", async () => {
   const token = getToken();
   try {
@@ -501,10 +522,10 @@ $("logout-button").addEventListener("click", async () => {
   }
   showLoggedOut();
 });
-
+ 
 $("refresh-stats-button").addEventListener("click", refreshStats);
 $("refresh-leaderboard-button").addEventListener("click", refreshLeaderboard);
-
+ 
 // Restore a login for this tab after refresh. The token is kept in sessionStorage,
 // rather than localStorage, so it is removed when the browser tab's session ends.
 async function initialize() {
@@ -517,5 +538,6 @@ async function initialize() {
     showLoggedOut();
   }
 }
-
+ 
 initialize();
+ 
